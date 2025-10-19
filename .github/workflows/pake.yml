@@ -1,0 +1,72 @@
+name: Build Pake App
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      npm_config_registry: https://registry.npmmirror.com
+      RUSTUP_DIST_SERVER: https://mirrors.ustc.edu.cn/rust-static
+      RUSTUP_UPDATE_ROOT: https://mirrors.ustc.edu.cn/rust-static/rustup
+      CARGO_HOME: ${{ github.workspace }}/.cargo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pake-cli
+        run: npm i -g pake-cli
+      - name: Setup Rust toolchain (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build Windows (icon optional)
+        shell: bash
+        run: |
+          ICON_OPT=""
+          if [ -f "./OIP-C.png" ]; then ICON_OPT="--icon ./OIP-C.png"; fi
+          pake https://china.qingwcx.com --name "青梧创新智慧党建平台" ${ICON_OPT} \
+            --title "青梧创新智慧党建平台" --targets x64 --keep-binary \
+            --installer-language zh-CN
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: packages
+
+  build-macos:
+    runs-on: macos-latest
+    env:
+      npm_config_registry: https://registry.npmmirror.com
+      RUSTUP_DIST_SERVER: https://mirrors.ustc.edu.cn/rust-static
+      RUSTUP_UPDATE_ROOT: https://mirrors.ustc.edu.cn/rust-static/rustup
+      CARGO_HOME: ${{ github.workspace }}/.cargo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pake-cli
+        run: npm i -g pake-cli
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build macOS app (icon optional)
+        shell: bash
+        run: |
+          ICON_OPT=""
+          if [ -f "./OIP-C.png" ]; then ICON_OPT="--icon ./OIP-C.png"; fi
+          PAKE_CREATE_APP=1 pake https://china.qingwcx.com --name "青梧创新智慧党建平台" ${ICON_OPT} \
+            --title "青梧创新智慧党建平台" --targets apple
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-packages
+          path: packages

@@ -1,0 +1,15 @@
+# Build outputs
+packages/
+
+# Node
+node_modules/
+
+# Rust
+/target/
+**/*.rs.bk
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

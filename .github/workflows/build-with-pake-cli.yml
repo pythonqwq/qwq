@@ -1,0 +1,185 @@
+name: Build App With Pake CLI
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'App URL or local HTML path'
+        required: true
+        default: 'https://china.qingwcx.com'
+      name:
+        description: 'App name'
+        required: true
+        default: '青梧创新智慧党建平台'
+      icon:
+        description: 'Icon path (optional), e.g. ./OIP-C.png'
+        required: false
+        default: ''
+      installer_language:
+        description: 'Windows installer language'
+        required: true
+        type: choice
+        options:
+          - zh-CN
+          - en-US
+          - ja-JP
+        default: zh-CN
+      keep_binary:
+        description: 'Keep standalone binary'
+        required: true
+        type: boolean
+        default: true
+      show_system_tray:
+        description: 'Show system tray'
+        required: true
+        type: boolean
+        default: false
+      start_to_tray:
+        description: 'Start app minimized to tray (needs show_system_tray)'
+        required: true
+        type: boolean
+        default: false
+      width:
+        description: 'Window width'
+        required: false
+        default: '1200'
+      height:
+        description: 'Window height'
+        required: false
+        default: '780'
+      wasm:
+        description: 'Enable WASM headers (COOP/COEP)'
+        required: true
+        type: boolean
+        default: false
+      incognito:
+        description: 'Start in incognito mode'
+        required: true
+        type: boolean
+        default: false
+      multi_instance:
+        description: 'Allow multiple instances'
+        required: true
+        type: boolean
+        default: false
+      windows_targets:
+        description: 'Windows targets'
+        required: true
+        type: choice
+        options:
+          - x64
+          - arm64
+        default: x64
+      macos_targets:
+        description: 'macOS targets'
+        required: true
+        type: choice
+        options:
+          - apple
+          - universal
+        default: apple
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      npm_config_registry: https://registry.npmmirror.com
+      RUSTUP_DIST_SERVER: https://mirrors.ustc.edu.cn/rust-static
+      RUSTUP_UPDATE_ROOT: https://mirrors.ustc.edu.cn/rust-static/rustup
+      CARGO_HOME: ${{ github.workspace }}/.cargo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pake-cli via CN mirror
+        run: npm i -g pake-cli
+
+      - name: Setup Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build Windows
+        shell: bash
+        run: |
+          ICON_OPT=""
+          if [ -n "${{ github.event.inputs.icon }}" ]; then ICON_OPT="--icon ${{ github.event.inputs.icon }}"; fi
+          TRAY_OPT=""
+          if [ "${{ github.event.inputs.show_system_tray }}" = "true" ]; then TRAY_OPT="--show-system-tray"; fi
+          START_TRAY_OPT=""
+          if [ "${{ github.event.inputs.start_to_tray }}" = "true" ]; then START_TRAY_OPT="--start-to-tray"; fi
+          KEEP_BIN_OPT=""
+          if [ "${{ github.event.inputs.keep_binary }}" = "true" ]; then KEEP_BIN_OPT="--keep-binary"; fi
+          WASM_OPT=""
+          if [ "${{ github.event.inputs.wasm }}" = "true" ]; then WASM_OPT="--wasm"; fi
+          INCOGNITO_OPT=""
+          if [ "${{ github.event.inputs.incognito }}" = "true" ]; then INCOGNITO_OPT="--incognito"; fi
+          MULTI_OPT=""
+          if [ "${{ github.event.inputs.multi_instance }}" = "true" ]; then MULTI_OPT="--multi-instance"; fi
+
+          pake "${{ github.event.inputs.url }}" --name "${{ github.event.inputs.name }}" ${ICON_OPT} \
+            --title "${{ github.event.inputs.name }}" --targets "${{ github.event.inputs.windows_targets }}" \
+            --width "${{ github.event.inputs.width }}" --height "${{ github.event.inputs.height }}" \
+            ${TRAY_OPT} ${START_TRAY_OPT} ${KEEP_BIN_OPT} ${WASM_OPT} ${INCOGNITO_OPT} ${MULTI_OPT} \
+            --installer-language "${{ github.event.inputs.installer_language }}"
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: packages
+
+  build-macos:
+    runs-on: macos-latest
+    env:
+      npm_config_registry: https://registry.npmmirror.com
+      RUSTUP_DIST_SERVER: https://mirrors.ustc.edu.cn/rust-static
+      RUSTUP_UPDATE_ROOT: https://mirrors.ustc.edu.cn/rust-static/rustup
+      CARGO_HOME: ${{ github.workspace }}/.cargo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pake-cli via CN mirror
+        run: npm i -g pake-cli
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build macOS
+        shell: bash
+        run: |
+          ICON_OPT=""
+          if [ -n "${{ github.event.inputs.icon }}" ]; then ICON_OPT="--icon ${{ github.event.inputs.icon }}"; fi
+          TRAY_OPT=""
+          if [ "${{ github.event.inputs.show_system_tray }}" = "true" ]; then TRAY_OPT="--show-system-tray"; fi
+          START_TRAY_OPT=""
+          if [ "${{ github.event.inputs.start_to_tray }}" = "true" ]; then START_TRAY_OPT="--start-to-tray"; fi
+          WASM_OPT=""
+          if [ "${{ github.event.inputs.wasm }}" = "true" ]; then WASM_OPT="--wasm"; fi
+          INCOGNITO_OPT=""
+          if [ "${{ github.event.inputs.incognito }}" = "true" ]; then INCOGNITO_OPT="--incognito"; fi
+          MULTI_OPT=""
+          if [ "${{ github.event.inputs.multi_instance }}" = "true" ]; then MULTI_OPT="--multi-instance"; fi
+
+          # macOS 默认生成 DMG；设置变量生成 .app 便于测试
+          PAKE_CREATE_APP=1 pake "${{ github.event.inputs.url }}" --name "${{ github.event.inputs.name }}" ${ICON_OPT} \
+            --title "${{ github.event.inputs.name }}" --targets "${{ github.event.inputs.macos_targets }}" \
+            --width "${{ github.event.inputs.width }}" --height "${{ github.event.inputs.height }}" \
+            ${TRAY_OPT} ${START_TRAY_OPT} ${WASM_OPT} ${INCOGNITO_OPT} ${MULTI_OPT}
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-packages
+          path: packages
